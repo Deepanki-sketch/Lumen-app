@@ -1,10 +1,11 @@
 import type { Metadata, Viewport } from 'next';
 import { cookies } from 'next/headers';
-import { Atkinson_Hyperlegible, Fraunces } from 'next/font/google';
+import { Atkinson_Hyperlegible, Instrument_Serif } from 'next/font/google';
 import './globals.css';
 
-const display = Fraunces({
+const display = Instrument_Serif({
   subsets: ['latin'],
+  weight: '400',
   style: ['normal', 'italic'],
   variable: '--font-display',
   display: 'swap',

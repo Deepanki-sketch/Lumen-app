@@ -1,4 +1,3 @@
-
 'use client';
 
 import Link from 'next/link';
@@ -16,7 +15,7 @@ export function SiteNav() {
   const path = usePathname();
 
   return (
-    <nav aria-label="Main">
+    <nav aria-label="Archive sections" className="archive-main-nav">
       <ul className="nav">
         {ITEMS.map(({ href, label }) => {
           const active = href === '/' ? path === '/' : path.startsWith(href);

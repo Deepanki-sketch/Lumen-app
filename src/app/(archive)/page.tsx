@@ -1,279 +1,293 @@
-import Link from 'next/link';
-import { getPhotoConnections, getTimelineEntries } from '@/lib/archive/connections';
+import {
+  getPersonConnections,
+  getPhotoConnections,
+  getTimelineEntries,
+} from '@/lib/archive/connections';
 import { formatArchiveDate } from '@/lib/archive/format';
 import { requireGraph } from '@/lib/archive/graph';
 import { isPromptDismissed } from '@/lib/archive/prompts';
+import { selectLeadPhoto } from '@/lib/archive/spotlight';
 import { GentlePrompt } from '@/components/GentlePrompt';
-import { HomeIntro, ReplayIntroButton, type IntroSpotlight } from '@/components/HomeIntro';
-import { Monogram } from '@/components/Monogram';
-import { PhotoImage } from '@/components/PhotoImage';
-import { PhotoSheet } from '@/components/PhotoSheet';
-import { StatusTag } from '@/components/StatusTag';
+import {
+  HomeShowcaseClient,
+  type HeroPlateData,
+  type RevisitedStackItem,
+} from '@/components/HomeShowcaseClient';
+import type { ConstellationPerson } from '@/components/MemoryConstellation';
+import type { StorySlide } from '@/components/MemoryDrawer';
+import type { RibbonItem } from '@/components/TimelineRibbon';
 
 export default async function HomePage() {
   const { ctx, graph } = await requireGraph();
-  const placesById = new Map(graph.places.map((p) => [p.id, p]));
-
   const ownerName = graph.archive.owner_name;
-  const firstName = ownerName.trim().split(/\s+/)[0] || ownerName;
+  const ownerFirstName = ownerName.trim().split(/\s+/)[0] || ownerName;
 
-  const leadPhoto =
-    graph.photos.find((ph) => {
-      if (ph.status !== 'verified') return false;
-      const conn = getPhotoConnections(graph, ph.id);
-      return Boolean(conn && conn.taggedPeople.length > 0 && conn.reflections.length > 0);
-    }) ??
-    graph.photos[0] ??
-    null;
+  const todayLabel = new Intl.DateTimeFormat('en-GB', {
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+  }).format(new Date());
 
-  const leadConn = leadPhoto ? getPhotoConnections(graph, leadPhoto.id) : null;
-  const leadReflection =
-    leadConn?.reflections.find((r) => r.status === 'verified') ??
-    leadConn?.reflections[0] ??
-    null;
+  const leadPhoto = selectLeadPhoto(graph);
+  const otherPhotos = graph.photos.filter((p) => p.id !== leadPhoto?.id);
+  const secondaryPhoto = otherPhotos[0] ?? null;
+  const revisitedLeadPhoto = otherPhotos[1] ?? leadPhoto;
 
-  const leadPerson =
-    leadConn?.taggedPeople.find((tp) => tp.person.display_name !== ownerName)?.person ??
-    leadConn?.taggedPeople[0]?.person ??
-    null;
+  // Build StoryDrawer slides across archive photographs so connected-memory navigation works cleanly.
+  const orderedPhotos = leadPhoto
+    ? [leadPhoto, ...otherPhotos.slice(0, 8)]
+    : graph.photos.slice(0, 9);
 
-  const introSpotlight: IntroSpotlight = leadPhoto
+  const slides: StorySlide[] = orderedPhotos.map((ph, idx) => {
+    const conn = getPhotoConnections(graph, ph.id);
+    const reflection =
+      conn?.reflections.find((r) => r.status === 'verified') ??
+      conn?.reflections[0] ??
+      null;
+    const dateText = formatArchiveDate(ph.taken_on, ph.taken_precision);
+    const placeName = conn?.place?.name ?? null;
+    const nextPhoto = orderedPhotos.length > 1
+      ? orderedPhotos[(idx + 1) % orderedPhotos.length]
+      : null;
+
+    return {
+      id: ph.id,
+      photoId: ph.id,
+      photoWidth: ph.width,
+      photoHeight: ph.height,
+      title: ph.title ?? 'Archive photograph',
+      meta: [dateText, placeName].filter(Boolean).join(' · '),
+      body:
+        reflection?.body ??
+        ph.caption ??
+        conn?.event?.description ??
+        'A preserved photograph from this archive.',
+      peopleLinks: (conn?.taggedPeople ?? []).map(({ person }) => ({
+        id: person.id,
+        name: person.display_name,
+      })),
+      placeLink: conn?.place
+        ? { id: conn.place.id, name: conn.place.name }
+        : null,
+      status: ph.status,
+      nextId: nextPhoto ? nextPhoto.id : null,
+      href: `/photographs/${ph.id}`,
+    };
+  });
+
+  const slidesSet = new Set(slides.map((s) => s.id));
+
+  function buildHeroPlate(ph: typeof leadPhoto): HeroPlateData | null {
+    if (!ph) return null;
+    const conn = getPhotoConnections(graph, ph.id);
+    const peopleNames = (conn?.taggedPeople ?? [])
+      .map(({ person }) => person.display_name)
+      .slice(0, 2);
+    const placeText = conn?.place?.name ?? null;
+    return {
+      id: ph.id,
+      title: ph.title ?? 'Photograph',
+      meta: formatArchiveDate(ph.taken_on, ph.taken_precision),
+      subtitle:
+        peopleNames.length > 0
+          ? `With ${peopleNames.join(' & ')}`
+          : placeText ?? 'Archive plate',
+      width: ph.width,
+      height: ph.height,
+      href: `/photographs/${ph.id}`,
+      slideId: slidesSet.has(ph.id) ? ph.id : (slides[0]?.id ?? ph.id),
+    };
+  }
+
+  const leadPlate = buildHeroPlate(leadPhoto);
+  const secondaryPlate = buildHeroPlate(secondaryPhoto);
+
+  const revisitedConn = revisitedLeadPhoto
+    ? getPhotoConnections(graph, revisitedLeadPhoto.id)
+    : null;
+  const revisitedLead = revisitedLeadPhoto
     ? {
-        photoId: leadPhoto.id,
-        photoTitle: leadPhoto.title ?? 'Photograph',
-        photoWidth: leadPhoto.width,
-        photoHeight: leadPhoto.height,
-        personName: leadPerson?.display_name ?? null,
-        personRelationship: leadPerson?.relationship_label ?? null,
-        placeName: leadConn?.place?.name ?? null,
-        dateText: formatArchiveDate(leadPhoto.taken_on, leadPhoto.taken_precision),
-        story: leadReflection?.body ?? leadPhoto.caption ?? null,
+        photoId: revisitedLeadPhoto.id,
+        width: revisitedLeadPhoto.width,
+        height: revisitedLeadPhoto.height,
+        kicker: [
+          revisitedConn?.place?.name ?? null,
+          formatArchiveDate(revisitedLeadPhoto.taken_on, revisitedLeadPhoto.taken_precision),
+        ]
+          .filter(Boolean)
+          .join(' · '),
+        title: revisitedLeadPhoto.title ?? 'Saved photograph',
+        status: revisitedLeadPhoto.status,
+        href: `/photographs/${revisitedLeadPhoto.id}`,
+        slideId: slidesSet.has(revisitedLeadPhoto.id)
+          ? revisitedLeadPhoto.id
+          : (slides[0]?.id ?? revisitedLeadPhoto.id),
       }
     : null;
 
-  // Curate a small, calm selection instead of overwhelming Home with every record.
-  const excerptPhotos = graph.photos.filter((p) => p.id !== leadPhoto?.id).slice(0, 3);
-  const featuredPeople = graph.people
+  const firstReflection =
+    revisitedConn?.reflections[0]?.body ??
+    graph.reflections.find((r) => r.status === 'verified')?.body ??
+    graph.reflections[0]?.body ??
+    null;
+
+  const revisitedStack: RevisitedStackItem[] = orderedPhotos
+    .filter((p) => p.id !== revisitedLeadPhoto?.id)
+    .slice(0, 2)
+    .map((ph) => {
+      const conn = getPhotoConnections(graph, ph.id);
+      return {
+        id: ph.id,
+        photoId: ph.id,
+        photoWidth: ph.width,
+        photoHeight: ph.height,
+        title: ph.title ?? 'Photograph',
+        kicker: [
+          formatArchiveDate(ph.taken_on, ph.taken_precision),
+          conn?.place?.name ?? null,
+        ]
+          .filter(Boolean)
+          .join(' · '),
+        href: `/photographs/${ph.id}`,
+        slideId: slidesSet.has(ph.id) ? ph.id : (slides[0]?.id ?? ph.id),
+      };
+    });
+
+  // Build People Constellation from real graph.people (excluding owner, fallback to all if needed).
+  const featuredPeopleRaw = graph.people
     .filter((p) => p.display_name !== ownerName)
     .slice(0, 4);
+  const peopleSource =
+    featuredPeopleRaw.length > 0 ? featuredPeopleRaw : graph.people.slice(0, 4);
 
-  const previewPhotoByPerson = new Map<string, { photoId: string; title: string; width: number | null; height: number | null }>();
-  for (const pp of graph.photoPeople) {
-    if (previewPhotoByPerson.has(pp.person_id)) continue;
-    const ph = graph.photos.find((item) => item.id === pp.photo_id);
-    if (ph) {
-      previewPhotoByPerson.set(pp.person_id, {
-        photoId: ph.id,
-        title: ph.title ?? 'Photograph',
-        width: ph.width,
-        height: ph.height,
-      });
-    }
+  const constellationPeople: ConstellationPerson[] = peopleSource.map((person) => {
+    const pConn = getPersonConnections(graph, person.id);
+    const firstPhoto = pConn?.photos[0] ?? null;
+
+    const placeThreads = (pConn?.places ?? []).map((pl) => pl.name);
+    const eventThreads = (pConn?.events ?? []).map((ev) => {
+      const year = ev.starts_on ? ev.starts_on.slice(0, 4) : '';
+      return year ? `${ev.title} (${year})` : ev.title;
+    });
+    const threads = [...placeThreads, ...eventThreads].slice(0, 3);
+
+    const birthYear = person.birth_date ? `Born ${person.birth_date.slice(0, 4)}` : '';
+    const subtitle = [person.relationship_label, birthYear].filter(Boolean).join(' · ') || 'Family archive';
+
+    return {
+      id: person.id,
+      name: person.display_name,
+      firstName: person.display_name.trim().split(/\s+/)[0] || person.display_name,
+      subtitle,
+      yearsLabel: person.relationship_label ?? 'Archive connection',
+      note:
+        person.notes ??
+        pConn?.reflections[0]?.body ??
+        `Connected across ${pConn?.photos.length ?? 0} photographs and ${pConn?.events.length ?? 0} shared moments.`,
+      portraitPhotoId: firstPhoto?.id ?? null,
+      portraitWidth: firstPhoto?.width ?? null,
+      portraitHeight: firstPhoto?.height ?? null,
+      threads,
+      primarySlideId:
+        firstPhoto && slidesSet.has(firstPhoto.id)
+          ? firstPhoto.id
+          : (slides[0]?.id ?? null),
+    };
+  });
+
+  // Build the Home horizontal photo ribbon from chronological entries that have photographs.
+  // (Text-only early milestones still remain visible on /timeline.)
+  const photosById = new Map(graph.photos.map((ph) => [ph.id, ph]));
+  const rawTimeline = getTimelineEntries(graph, { kind: 'all' });
+  const seenRibbon = new Set<string>();
+  const ribbonItems: RibbonItem[] = [];
+  const hasAnyPhotos = graph.photos.length > 0;
+
+  for (const entry of rawTimeline) {
+    const linkedPhoto =
+      entry.kind === 'photo'
+        ? photosById.get(entry.id) ?? null
+        : graph.photos.find((ph) => ph.event_id === entry.id) ?? null;
+
+    if (hasAnyPhotos && !linkedPhoto) continue;
+
+    const dedupKey = linkedPhoto ? `photo:${linkedPhoto.id}` : `event:${entry.id}`;
+    if (seenRibbon.has(dedupKey)) continue;
+    seenRibbon.add(dedupKey);
+
+    const dateStr = formatArchiveDate(entry.date, entry.precision);
+    ribbonItems.push({
+      id: entry.id,
+      decade: entry.decade ?? 'unknown',
+      kicker: [dateStr, entry.placeName].filter(Boolean).join(' · '),
+      title: entry.title,
+      summary:
+        entry.summary ??
+        (entry.kind === 'photo'
+          ? 'Preserved photograph in your personal collection.'
+          : 'Preserved event on your timeline.'),
+      photoId: linkedPhoto?.id ?? null,
+      photoWidth: linkedPhoto?.width ?? null,
+      photoHeight: linkedPhoto?.height ?? null,
+      href: entry.kind === 'photo' ? `/photographs/${entry.id}` : `/events/${entry.id}`,
+      slideId:
+        linkedPhoto && slidesSet.has(linkedPhoto.id) ? linkedPhoto.id : null,
+    });
+
+    if (ribbonItems.length >= 12) break;
   }
 
-  const timelineExcerpt = getTimelineEntries(graph, { kind: 'event' }).slice(0, 3);
+  const ribbonDecadeSet = new Set(
+    ribbonItems.map((item) => item.decade).filter((d) => d && d !== 'unknown'),
+  );
+  const decades = [...ribbonDecadeSet].sort();
+  if (ribbonItems.some((item) => item.decade === 'unknown')) {
+    decades.push('unknown');
+  }
   const pendingReflections = graph.reflections.filter((r) => r.status === 'pending').length;
   const homePromptDismissed = await isPromptDismissed(ctx, 'home:remember_today');
 
+  const featuredPeopleNames = peopleSource
+    .slice(0, 3)
+    .map((p) => p.display_name.trim().split(/\s+/)[0])
+    .filter(Boolean);
+
+  const summaryText = leadPhoto
+    ? `Begin with "${leadPhoto.title ?? 'today\'s plate'}"${
+        featuredPeopleNames.length > 0
+          ? `, alongside ${featuredPeopleNames.join(', ')}`
+          : ''
+      }. Take your time following the faces, places, and years gathered here.`
+    : `Take your time exploring your archive of familiar people, places, photographs, and personal stories.`;
+
   return (
-    <>
-      <HomeIntro ownerName={ownerName} spotlight={introSpotlight} />
-
-      <section className="editorial-hero" aria-labelledby="home-heading">
-        <div className="editorial-hero-copy">
-          <p className="annotation">Study table / {ownerName}</p>
-          <h1 id="home-heading">Welcome, {firstName}.</h1>
-          <p className="lead">
-            Take your time here. Familiar faces, meaningful places, photographs, and personal stories belong together across one quiet archive.
-          </p>
-
-          <div className="form-actions">
-            <Link href="/speak" className="btn btn-primary">
-              Speak or write a memory
-            </Link>
-            <Link href="/today" className="btn">
-              Remember today
-            </Link>
-            <Link href="/stories" className="btn">
-              Open stories album
-            </Link>
-            <ReplayIntroButton />
-          </div>
-
-          {pendingReflections > 0 && (
-            <p className="pending-pill-note">
-              <StatusTag status="pending" />{' '}
-              <span>
-                {pendingReflections}{' '}
-                {pendingReflections === 1 ? 'personal note is' : 'personal notes are'} waiting for your caregiver to review.
-              </span>
-              {ctx.role === 'caregiver' && (
-                <>
-                  {' '}
-                  <Link href="/care/review" className="inline-action">
-                    Review queue
-                  </Link>
-                </>
-              )}
-            </p>
-          )}
-        </div>
-
-        {leadPhoto && leadConn && (
-          <article className="hero-plate-card" aria-labelledby="spotlight-heading">
-            <Link href={`/photographs/${leadPhoto.id}`} className="plate-link">
-              <PhotoImage
-                photoId={leadPhoto.id}
-                alt={leadPhoto.title ?? 'Featured photograph'}
-                width={leadPhoto.width}
-                height={leadPhoto.height}
-                variant="full"
-                className="hero-plate-img"
-              />
-            </Link>
-            <div className="hero-plate-caption">
-              <div className="plate-head">
-                <span className="annotation">Featured photograph</span>
-                <StatusTag status={leadPhoto.status} />
-              </div>
-              <h2 id="spotlight-heading">
-                <Link href={`/photographs/${leadPhoto.id}`}>
-                  {leadPhoto.title ?? 'Featured photograph'}
-                </Link>
-              </h2>
-              <p className="secondary">
-                {formatArchiveDate(leadPhoto.taken_on, leadPhoto.taken_precision)}
-                {leadConn.place ? ` / ${leadConn.place.name}` : ''}
-              </p>
-              {leadReflection && (
-                <blockquote className="editorial-pullquote">
-                  <p>{leadReflection.body}</p>
-                </blockquote>
-              )}
-              <div className="hero-plate-links">
-                {leadConn.taggedPeople.map(({ person }) => (
-                  <Link key={person.id} href={`/people/${person.id}`} className="inline-action">
-                    {person.display_name}
-                  </Link>
-                ))}
-                {leadConn.place && (
-                  <Link href={`/places/${leadConn.place.id}`} className="inline-action">
-                    Visit {leadConn.place.name}
-                  </Link>
-                )}
-              </div>
-            </div>
-          </article>
-        )}
-      </section>
-
-      {!homePromptDismissed && (
-        <GentlePrompt
-          promptKey="home:remember_today"
-          message="Would you like to save a small note or photograph from today, or leave it for another time?"
-          actionHref="/today"
-          actionLabel="Remember today"
-        />
-      )}
-
-      <section aria-labelledby="home-people-heading" className="archive-section">
-        <hr className="rule" />
-        <div className="section-heading-row">
-          <div>
-            <p className="annotation">Companions &amp; family</p>
-            <h2 id="home-people-heading">People close to you</h2>
-          </div>
-          <Link href="/people" className="btn">
-            See all people
-          </Link>
-        </div>
-
-        <ul className="portrait-strip">
-          {featuredPeople.map((person) => {
-            const linked = previewPhotoByPerson.get(person.id);
-            return (
-              <li key={person.id} className="portrait-folio">
-                <Link href={`/people/${person.id}`} className="portrait-frame">
-                  {linked ? (
-                    <PhotoImage
-                      photoId={linked.photoId}
-                      alt={`${person.display_name} in ${linked.title}`}
-                      width={linked.width}
-                      height={linked.height}
-                      variant="thumb"
-                      className="portrait-img"
-                    />
-                  ) : (
-                    <div className="portrait-monogram-box">
-                      <Monogram name={person.display_name} large />
-                    </div>
-                  )}
-                </Link>
-                <div className="portrait-folio-meta">
-                  <span className="annotation">
-                    {person.relationship_label ?? 'Family archive'}
-                  </span>
-                  <h3>
-                    <Link href={`/people/${person.id}`}>{person.display_name}</Link>
-                  </h3>
-                </div>
-              </li>
-            );
-          })}
-        </ul>
-      </section>
-
-      <section aria-labelledby="home-photos-heading" className="archive-section">
-        <hr className="rule" />
-        <div className="section-heading-row">
-          <div>
-            <p className="annotation">Contact sheet</p>
-            <h2 id="home-photos-heading">Photographs to revisit</h2>
-          </div>
-          <Link href="/photographs" className="btn">
-            Open all photographs
-          </Link>
-        </div>
-
-        <PhotoSheet photos={excerptPhotos} placesById={placesById} variant="compact" />
-      </section>
-
-      <section aria-labelledby="home-timeline-heading" className="archive-section">
-        <hr className="rule" />
-        <div className="section-heading-row">
-          <div>
-            <p className="annotation">Along the years</p>
-            <h2 id="home-timeline-heading">Selected moments in time</h2>
-          </div>
-          <Link href="/timeline" className="btn">
-            Open full timeline
-          </Link>
-        </div>
-
-        <ol className="ledger-list">
-          {timelineExcerpt.map((item) => (
-            <li key={item.id} className="ledger-row">
-              <div className="ledger-date annotation">
-                {formatArchiveDate(item.date, item.precision)}
-              </div>
-              <div className="ledger-body">
-                <div className="ledger-title-row">
-                  <h3>
-                    <Link href={`/events/${item.id}`}>{item.title}</Link>
-                  </h3>
-                  <StatusTag status={item.status} />
-                </div>
-                {item.summary && <p>{item.summary}</p>}
-                {item.placeId && item.placeName && (
-                  <p className="secondary">
-                    Place: <Link href={`/places/${item.placeId}`}>{item.placeName}</Link>
-                  </p>
-                )}
-              </div>
-            </li>
-          ))}
-        </ol>
-      </section>
-    </>
+    <div className="home-fullbleed">
+      <HomeShowcaseClient
+        ownerFirstName={ownerFirstName}
+        todayLabel={todayLabel}
+        summaryText={summaryText}
+        pendingReflections={pendingReflections}
+        canReviewCaregiver={ctx.role === 'caregiver'}
+        leadPlate={leadPlate}
+        secondaryPlate={secondaryPlate}
+        revisitedLead={revisitedLead}
+        revisitedQuote={firstReflection}
+        revisitedStack={revisitedStack}
+        people={constellationPeople}
+        ribbonItems={ribbonItems}
+        decades={decades}
+        slides={slides}
+        promptSlot={
+          !homePromptDismissed ? (
+            <GentlePrompt
+              promptKey="home:remember_today"
+              message="Would you like to save a small note or photograph from today, or leave it for another time?"
+              actionHref="/today"
+              actionLabel="Remember today"
+            />
+          ) : null
+        }
+      />
+    </div>
   );
 }

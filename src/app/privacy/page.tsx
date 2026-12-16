@@ -45,7 +45,7 @@ export default function PrivacyPage() {
               <strong>Audit trail:</strong> caregiver-visible history recording when archive records or permissions are created, changed, approved, or deleted.
             </li>
             <li>
-              <strong>Device display preferences:</strong> a cookie named <code>lumen_text</code> stores your text-size setting; browser <code>sessionStorage</code> keeps your current Memory Trail breadcrumbs; browser <code>localStorage</code> records whether you have already seen the welcome introduction.
+              <strong>Device display preferences:</strong> a cookie named <code>lumen_text</code> stores your text-size setting; browser <code>sessionStorage</code> keeps your current Memory Trail breadcrumbs and tracks whether the introduction has opened during the current session; browser <code>localStorage</code> saves your optional motion-pause preference.
             </li>
           </ul>
         </section>
@@ -70,7 +70,7 @@ export default function PrivacyPage() {
               <strong>Browser speech services (optional voice dictation):</strong> if you choose to dictate a note using voice input in Chrome or Safari, audio is processed by your browser vendor&apos;s speech recognition servers. Typing notes never uses external speech services, and Firefox does not enable browser voice dictation.
             </li>
             <li>
-              <strong>Typography:</strong> Fraunces and Atkinson Hyperlegible font files are bundled at build time via <code>next/font/google</code>, so visitors do not send runtime font requests to Google servers.
+              <strong>Typography:</strong> Instrument Serif and Atkinson Hyperlegible font files are bundled at build time via <code>next/font/google</code>, so visitors do not send runtime font requests to Google servers.
             </li>
             <li>
               <strong>No silent messaging surveillance:</strong> Lumen never accesses WhatsApp, iMessage, SMS, or private photo libraries in the background. Any calendar or contact import requires explicit caregiver file selection and confirmation.

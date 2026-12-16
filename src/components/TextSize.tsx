@@ -64,3 +64,19 @@ export function TextSize() {
     </div>
   );
 }
+
+export function TextSizeQuickToggle({ className }: { className?: string }) {
+  const current = useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
+  const isLarger = current !== 'standard';
+
+  return (
+    <button
+      type="button"
+      className={className ?? 'header-utility-btn'}
+      aria-pressed={isLarger}
+      onClick={() => applyTextSize(isLarger ? 'standard' : 'large')}
+    >
+      {isLarger ? 'Standard Text' : 'Larger Text'}
+    </button>
+  );
+}

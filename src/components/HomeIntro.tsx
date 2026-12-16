@@ -100,10 +100,11 @@ export function HomeIntro({
   spotlight: IntroSpotlight;
 }) {
   const state = useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
-  const enterBtnRef = useRef<HTMLButtonElement | null>(null);
+  const skipBtnRef = useRef<HTMLButtonElement | null>(null);
 
   useEffect(() => {
     if (!state.open) return;
+    skipBtnRef.current?.focus();
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         dismissIntro();
@@ -125,13 +126,14 @@ export function HomeIntro({
     >
       <div className="intro-inner">
         <div className="intro-topbar">
-          <div>
-            <span className="annotation">Lumen</span>
+          <div className="intro-brand-reveal">
+            <span className="intro-wordmark">LUMEN</span>
             <p className="intro-owner">{ownerName}&apos;s personal archive</p>
           </div>
           <button
+            ref={skipBtnRef}
             type="button"
-            className="btn"
+            className="btn btn-on-dark"
             onClick={dismissIntro}
           >
             Skip introduction
@@ -141,34 +143,41 @@ export function HomeIntro({
         <div className="intro-stage">
           <div className="intro-photo-frame">
             {spotlight ? (
-              <PhotoImage
-                photoId={spotlight.photoId}
-                alt={spotlight.photoTitle}
-                width={spotlight.photoWidth}
-                height={spotlight.photoHeight}
-                variant="full"
-                className="intro-photo"
-              />
+              <div className="intro-zoom-viewport">
+                <PhotoImage
+                  photoId={spotlight.photoId}
+                  alt={spotlight.photoTitle}
+                  width={spotlight.photoWidth}
+                  height={spotlight.photoHeight}
+                  variant="full"
+                  className="intro-photo intro-photo-zoom"
+                />
+              </div>
             ) : (
               <div className="intro-empty-plate">
-                <span className="annotation">Personal memory archive</span>
-                <p>Photographs, people, places, and stories gathered in one quiet study.</p>
+                <span className="intro-kicker">Personal memory archive</span>
+                <p>Photographs, people, places, and stories gathered in one quiet place.</p>
               </div>
             )}
           </div>
 
           <div className="intro-story">
-            <p className="annotation intro-step intro-step-1">
-              One photograph, held with its connections
+            <p className="intro-kicker intro-step intro-step-1">
+              Every photograph holds a thread
             </p>
-            <h1 id="intro-heading" className="intro-step intro-step-1">
-              {spotlight ? spotlight.photoTitle : `Welcome to ${ownerName}'s archive.`}
+            <h1 id="intro-heading" className="intro-title intro-step intro-step-2">
+              Some faces, places, and stories deserve to stay close.
             </h1>
+            <p className="intro-purpose intro-step intro-step-2">
+              {spotlight
+                ? `Begin with one photograph, "${spotlight.photoTitle}", and see how people, places, and dates gather around it.`
+                : `Welcome to ${ownerName}'s personal archive, where familiar people, places, and photographs stay connected.`}
+            </p>
 
             {spotlight && (
               <dl className="intro-connections">
                 {spotlight.personName && (
-                  <div className="intro-step intro-step-2">
+                  <div className="intro-step intro-step-3">
                     <dt>Who is here</dt>
                     <dd>
                       {spotlight.personName}
@@ -177,7 +186,7 @@ export function HomeIntro({
                   </div>
                 )}
 
-                <div className="intro-step intro-step-3">
+                <div className="intro-step intro-step-4">
                   <dt>Where and when</dt>
                   <dd>
                     {spotlight.placeName ? `${spotlight.placeName}, ` : ''}
@@ -188,20 +197,19 @@ export function HomeIntro({
                 {spotlight.story && (
                   <div className="intro-step intro-step-4">
                     <dt>Remembered story</dt>
-                    <dd>{spotlight.story}</dd>
+                    <dd className="intro-quote">{spotlight.story}</dd>
                   </div>
                 )}
               </dl>
             )}
 
-            <div className="intro-actions intro-step intro-step-4">
+            <div className="intro-actions intro-step intro-step-5">
               <button
-                ref={enterBtnRef}
                 type="button"
                 className="btn btn-primary"
                 onClick={dismissIntro}
               >
-                Open your archive
+                Step into your archive
               </button>
             </div>
           </div>

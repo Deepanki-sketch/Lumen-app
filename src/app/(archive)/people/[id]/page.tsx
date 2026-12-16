@@ -8,6 +8,7 @@ import { EventList } from '@/components/EventList';
 import { GentlePrompt } from '@/components/GentlePrompt';
 import { Monogram } from '@/components/Monogram';
 import { NotesSection } from '@/components/NotesSection';
+import { PhotoImage } from '@/components/PhotoImage';
 import { PhotoSheet } from '@/components/PhotoSheet';
 import { StatusTag } from '@/components/StatusTag';
 import { TrailMark } from '@/components/TrailProvider';
@@ -24,6 +25,7 @@ export default async function PersonDetailPage({
 
   const { person, relations, photos, events, places, reflections } = data;
   const placesById = new Map(graph.places.map((p) => [p.id, p]));
+  const leadPhoto = photos[0] ?? null;
   const promptKey = `person:${person.id}`;
   const showGentlePrompt =
     reflections.length === 0 && !(await isPromptDismissed(ctx, promptKey));
@@ -32,30 +34,50 @@ export default async function PersonDetailPage({
     <>
       <TrailMark label={person.display_name} />
 
-      <header className="detail-head">
-        <div className="detail-identity">
-          <Monogram name={person.display_name} large />
-          <div>
-            <p className="annotation">
-              Person record
-              {person.relationship_label ? ` / ${person.relationship_label}` : ''}
-            </p>
-            <h1>{person.display_name}</h1>
-            <div className="detail-meta-row">
-              <StatusTag status={person.status} />
-              <span className="secondary">
-                Born: {formatArchiveDate(person.birth_date, person.birth_precision)}
-              </span>
-              {person.aliases.length > 0 && (
+      <header className="detail-head detail-person-spread">
+        <div>
+          <div className="detail-identity">
+            <Monogram name={person.display_name} large />
+            <div>
+              <p className="annotation">
+                Person record
+                {person.relationship_label ? ` / ${person.relationship_label}` : ''}
+              </p>
+              <h1>{person.display_name}</h1>
+              <div className="detail-meta-row">
+                <StatusTag status={person.status} />
                 <span className="secondary">
-                  Also known as: {person.aliases.join(', ')}
+                  Born: {formatArchiveDate(person.birth_date, person.birth_precision)}
                 </span>
-              )}
+                {person.aliases.length > 0 && (
+                  <span className="secondary">
+                    Also known as: {person.aliases.join(', ')}
+                  </span>
+                )}
+              </div>
             </div>
           </div>
+
+          {person.notes && <p className="lead">{person.notes}</p>}
         </div>
 
-        {person.notes && <p className="lead">{person.notes}</p>}
+        {leadPhoto && (
+          <figure className="detail-person-plate">
+            <Link href={`/photographs/${leadPhoto.id}`} className="plate-link">
+              <PhotoImage
+                photoId={leadPhoto.id}
+                alt={leadPhoto.title ?? person.display_name}
+                width={leadPhoto.width}
+                height={leadPhoto.height}
+                variant="thumb"
+                className="plate-img"
+              />
+            </Link>
+            <figcaption className="annotation" style={{ marginTop: '.45rem' }}>
+              Connected plate: {leadPhoto.title ?? 'Photograph'}
+            </figcaption>
+          </figure>
+        )}
       </header>
 
       {relations.length > 0 && (

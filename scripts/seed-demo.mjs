@@ -1,5 +1,23 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { createClient } from '@supabase/supabase-js';
 import sharp from 'sharp';
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const PLATES_DIR = path.join(__dirname, 'demo-plates');
+
+const PLATE_FILES = {
+  'PH-01': '01-palm-house.jpg',
+  'PH-02': '02-church-steps.jpg',
+  'PH-03': '03-conservatory.jpg',
+  'PH-04': '04-cottage-door.jpg',
+  'PH-05': '05-helford-boat.jpg',
+  'PH-06': '06-fern-plate.jpg',
+  'PH-07': '07-cotswold-stile.jpg',
+  'PH-08': '08-oak-table.jpg',
+  'PH-09': '09-seaside-pebbles.jpg',
+};
 
 const DEMO_ARCHIVE_ID = '096c32ec-b7c5-4405-87d0-6e19b86684e6';
 
@@ -835,13 +853,33 @@ async function main() {
   ];
 
   for (const spec of photoSpecs) {
-    const svg = makePlateSvg(spec);
-    const fullBuffer = await sharp(Buffer.from(svg))
-      .jpeg({ quality: 88 })
-      .toBuffer();
+    const localPlate = PLATE_FILES[spec.code]
+      ? path.join(PLATES_DIR, PLATE_FILES[spec.code])
+      : null;
+
+    let fullBuffer;
+    let finalWidth = spec.width;
+    let finalHeight = spec.height;
+
+    if (localPlate && fs.existsSync(localPlate)) {
+      const rendered = await sharp(localPlate)
+        .rotate()
+        .resize({ width: 1400, withoutEnlargement: true })
+        .jpeg({ quality: 86 })
+        .toBuffer({ resolveWithObject: true });
+      fullBuffer = rendered.data;
+      finalWidth = rendered.info.width ?? spec.width;
+      finalHeight = rendered.info.height ?? spec.height;
+    } else {
+      const svg = makePlateSvg(spec);
+      fullBuffer = await sharp(Buffer.from(svg))
+        .jpeg({ quality: 88 })
+        .toBuffer();
+    }
+
     const thumbBuffer = await sharp(fullBuffer)
       .resize({ width: 480, withoutEnlargement: true })
-      .jpeg({ quality: 80 })
+      .jpeg({ quality: 82 })
       .toBuffer();
 
     const storagePath = `${DEMO_ARCHIVE_ID}/photos/${spec.id}.jpg`;
@@ -876,8 +914,8 @@ async function main() {
       taken_basis: spec.taken_basis,
       source: 'caregiver',
       status: spec.status,
-      width: spec.width,
-      height: spec.height,
+      width: finalWidth,
+      height: finalHeight,
       uploaded_by: caregiverId,
     });
     if (rowErr) throw new Error(`Photo row insert failed (${spec.code}): ${rowErr.message}`);

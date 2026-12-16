@@ -17,7 +17,6 @@ export default async function HomePage() {
   const ownerName = graph.archive.owner_name;
   const firstName = ownerName.trim().split(/\s+/)[0] || ownerName;
 
-  // Choose a verified photograph with rich connections for the intro and spotlight.
   const leadPhoto =
     graph.photos.find((ph) => {
       if (ph.status !== 'verified') return false;
@@ -52,9 +51,27 @@ export default async function HomePage() {
       }
     : null;
 
-  const excerptPhotos = graph.photos.slice(0, 3);
-  const featuredPeople = graph.people.slice(0, 6);
-  const timelineExcerpt = getTimelineEntries(graph, { kind: 'event' }).slice(0, 5);
+  // Curate a small, calm selection instead of overwhelming Home with every record.
+  const excerptPhotos = graph.photos.filter((p) => p.id !== leadPhoto?.id).slice(0, 3);
+  const featuredPeople = graph.people
+    .filter((p) => p.display_name !== ownerName)
+    .slice(0, 4);
+
+  const previewPhotoByPerson = new Map<string, { photoId: string; title: string; width: number | null; height: number | null }>();
+  for (const pp of graph.photoPeople) {
+    if (previewPhotoByPerson.has(pp.person_id)) continue;
+    const ph = graph.photos.find((item) => item.id === pp.photo_id);
+    if (ph) {
+      previewPhotoByPerson.set(pp.person_id, {
+        photoId: ph.id,
+        title: ph.title ?? 'Photograph',
+        width: ph.width,
+        height: ph.height,
+      });
+    }
+  }
+
+  const timelineExcerpt = getTimelineEntries(graph, { kind: 'event' }).slice(0, 3);
   const pendingReflections = graph.reflections.filter((r) => r.status === 'pending').length;
   const homePromptDismissed = await isPromptDismissed(ctx, 'home:remember_today');
 
@@ -62,15 +79,12 @@ export default async function HomePage() {
     <>
       <HomeIntro ownerName={ownerName} spotlight={introSpotlight} />
 
-      <section className="home-masthead" aria-labelledby="home-heading">
-        <div className="home-opening">
+      <section className="editorial-hero" aria-labelledby="home-heading">
+        <div className="editorial-hero-copy">
           <p className="annotation">Study table / {ownerName}</p>
           <h1 id="home-heading">Welcome, {firstName}.</h1>
           <p className="lead">
-            Everything in this archive connects together: familiar people, places you know well, life milestones, and photographs with their stories.
-          </p>
-          <p className="secondary">
-            Move at your own pace. Open any person, photograph, or place to see how moments link across {graph.archive.owner_name}&apos;s life.
+            Take your time here. Familiar faces, meaningful places, photographs, and personal stories belong together across one quiet archive.
           </p>
 
           <div className="form-actions">
@@ -80,80 +94,33 @@ export default async function HomePage() {
             <Link href="/today" className="btn">
               Remember today
             </Link>
-            <Link href="/people" className="btn">
-              Browse people
-            </Link>
-            <Link href="/photographs" className="btn">
-              Browse photographs
+            <Link href="/stories" className="btn">
+              Open stories album
             </Link>
             <ReplayIntroButton />
           </div>
 
-          {!homePromptDismissed && (
-            <GentlePrompt
-              promptKey="home:remember_today"
-              message="Would you like to save a small note or photograph from today, or leave it for another time?"
-              actionHref="/today"
-              actionLabel="Remember today"
-            />
+          {pendingReflections > 0 && (
+            <p className="pending-pill-note">
+              <StatusTag status="pending" />{' '}
+              <span>
+                {pendingReflections}{' '}
+                {pendingReflections === 1 ? 'personal note is' : 'personal notes are'} waiting for your caregiver to review.
+              </span>
+              {ctx.role === 'caregiver' && (
+                <>
+                  {' '}
+                  <Link href="/care/review" className="inline-action">
+                    Review queue
+                  </Link>
+                </>
+              )}
+            </p>
           )}
-
-          <form method="get" action="/search" className="home-search" role="search" aria-label="Search archive">
-            <label htmlFor="home-search-input">Search people, places, dates, or stories</label>
-            <div className="search-row">
-              <input
-                id="home-search-input"
-                name="q"
-                type="search"
-                placeholder="For example: Tom, the cottage, 1974..."
-              />
-              <button type="submit" className="btn">
-                Search
-              </button>
-            </div>
-          </form>
         </div>
 
-        <aside className="home-index-box" aria-label="Archive summary">
-          <p className="annotation">Archive contents</p>
-          <dl className="home-counts">
-            <div>
-              <dt>People</dt>
-              <dd>
-                <Link href="/people">{graph.people.length} recorded</Link>
-              </dd>
-            </div>
-            <div>
-              <dt>Photographs</dt>
-              <dd>
-                <Link href="/photographs">{graph.photos.length} plates</Link>
-              </dd>
-            </div>
-            <div>
-              <dt>Places</dt>
-              <dd>
-                <Link href="/places">{graph.places.length} locations</Link>
-              </dd>
-            </div>
-            <div>
-              <dt>Life timeline</dt>
-              <dd>
-                <Link href="/timeline">{graph.events.length} events</Link>
-              </dd>
-            </div>
-          </dl>
-
-          <p className="secondary home-role-note">
-            Signed in as: <strong>{ctx.role === 'caregiver' ? 'Caregiver' : 'Primary user'}</strong>
-          </p>
-        </aside>
-      </section>
-
-      {leadPhoto && leadConn && (
-        <section aria-labelledby="spotlight-heading" className="archive-section">
-          <hr className="rule" />
-          <p className="annotation">Connected memory</p>
-          <div className="home-spotlight">
+        {leadPhoto && leadConn && (
+          <article className="hero-plate-card" aria-labelledby="spotlight-heading">
             <Link href={`/photographs/${leadPhoto.id}`} className="plate-link">
               <PhotoImage
                 photoId={leadPhoto.id}
@@ -161,175 +128,152 @@ export default async function HomePage() {
                 width={leadPhoto.width}
                 height={leadPhoto.height}
                 variant="full"
-                className="plate-img"
+                className="hero-plate-img"
               />
             </Link>
-
-            <div className="home-spotlight-body">
-              <div className="detail-title-bar">
-                <h2 id="spotlight-heading">
-                  <Link href={`/photographs/${leadPhoto.id}`}>
-                    {leadPhoto.title ?? 'Featured photograph'}
-                  </Link>
-                </h2>
+            <div className="hero-plate-caption">
+              <div className="plate-head">
+                <span className="annotation">Featured photograph</span>
                 <StatusTag status={leadPhoto.status} />
               </div>
-
-              {leadPhoto.caption && <p>{leadPhoto.caption}</p>}
-
-              <dl className="meta-list">
-                <div>
-                  <dt>When</dt>
-                  <dd>{formatArchiveDate(leadPhoto.taken_on, leadPhoto.taken_precision)}</dd>
-                </div>
-
-                {leadConn.place && (
-                  <div>
-                    <dt>Where</dt>
-                    <dd>
-                      <Link href={`/places/${leadConn.place.id}`}>{leadConn.place.name}</Link>
-                    </dd>
-                  </div>
-                )}
-
-                {leadConn.event && (
-                  <div>
-                    <dt>Occasion</dt>
-                    <dd>
-                      <Link href={`/events/${leadConn.event.id}`}>{leadConn.event.title}</Link>
-                    </dd>
-                  </div>
-                )}
-
-                {leadConn.taggedPeople.length > 0 && (
-                  <div>
-                    <dt>Who appears here</dt>
-                    <dd>
-                      {leadConn.taggedPeople.map(({ person }, idx) => (
-                        <span key={person.id}>
-                          {idx > 0 ? ', ' : ''}
-                          <Link href={`/people/${person.id}`}>{person.display_name}</Link>
-                        </span>
-                      ))}
-                    </dd>
-                  </div>
-                )}
-              </dl>
-
+              <h2 id="spotlight-heading">
+                <Link href={`/photographs/${leadPhoto.id}`}>
+                  {leadPhoto.title ?? 'Featured photograph'}
+                </Link>
+              </h2>
+              <p className="secondary">
+                {formatArchiveDate(leadPhoto.taken_on, leadPhoto.taken_precision)}
+                {leadConn.place ? ` / ${leadConn.place.name}` : ''}
+              </p>
               {leadReflection && (
-                <blockquote className="home-quote">
+                <blockquote className="editorial-pullquote">
                   <p>{leadReflection.body}</p>
                 </blockquote>
               )}
-
-              <div className="form-actions">
-                <Link href={`/photographs/${leadPhoto.id}`} className="btn">
-                  Open this photograph
-                </Link>
+              <div className="hero-plate-links">
+                {leadConn.taggedPeople.map(({ person }) => (
+                  <Link key={person.id} href={`/people/${person.id}`} className="inline-action">
+                    {person.display_name}
+                  </Link>
+                ))}
+                {leadConn.place && (
+                  <Link href={`/places/${leadConn.place.id}`} className="inline-action">
+                    Visit {leadConn.place.name}
+                  </Link>
+                )}
               </div>
             </div>
-          </div>
-        </section>
+          </article>
+        )}
+      </section>
+
+      {!homePromptDismissed && (
+        <GentlePrompt
+          promptKey="home:remember_today"
+          message="Would you like to save a small note or photograph from today, or leave it for another time?"
+          actionHref="/today"
+          actionLabel="Remember today"
+        />
       )}
+
+      <section aria-labelledby="home-people-heading" className="archive-section">
+        <hr className="rule" />
+        <div className="section-heading-row">
+          <div>
+            <p className="annotation">Companions &amp; family</p>
+            <h2 id="home-people-heading">People close to you</h2>
+          </div>
+          <Link href="/people" className="btn">
+            See all people
+          </Link>
+        </div>
+
+        <ul className="portrait-strip">
+          {featuredPeople.map((person) => {
+            const linked = previewPhotoByPerson.get(person.id);
+            return (
+              <li key={person.id} className="portrait-folio">
+                <Link href={`/people/${person.id}`} className="portrait-frame">
+                  {linked ? (
+                    <PhotoImage
+                      photoId={linked.photoId}
+                      alt={`${person.display_name} in ${linked.title}`}
+                      width={linked.width}
+                      height={linked.height}
+                      variant="thumb"
+                      className="portrait-img"
+                    />
+                  ) : (
+                    <div className="portrait-monogram-box">
+                      <Monogram name={person.display_name} large />
+                    </div>
+                  )}
+                </Link>
+                <div className="portrait-folio-meta">
+                  <span className="annotation">
+                    {person.relationship_label ?? 'Family archive'}
+                  </span>
+                  <h3>
+                    <Link href={`/people/${person.id}`}>{person.display_name}</Link>
+                  </h3>
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+      </section>
 
       <section aria-labelledby="home-photos-heading" className="archive-section">
         <hr className="rule" />
         <div className="section-heading-row">
           <div>
             <p className="annotation">Contact sheet</p>
-            <h2 id="home-photos-heading">Photographs in your archive</h2>
+            <h2 id="home-photos-heading">Photographs to revisit</h2>
           </div>
           <Link href="/photographs" className="btn">
-            See all photographs
+            Open all photographs
           </Link>
         </div>
 
         <PhotoSheet photos={excerptPhotos} placesById={placesById} variant="compact" />
       </section>
 
-      <section className="archive-section home-split" aria-label="People and life milestones">
-        <div>
-          <hr className="rule" />
-          <div className="section-heading-row">
-            <div>
-              <p className="annotation">Familiar people</p>
-              <h2>People in your world</h2>
-            </div>
-            <Link href="/people" className="inline-action">
-              All people
-            </Link>
+      <section aria-labelledby="home-timeline-heading" className="archive-section">
+        <hr className="rule" />
+        <div className="section-heading-row">
+          <div>
+            <p className="annotation">Along the years</p>
+            <h2 id="home-timeline-heading">Selected moments in time</h2>
           </div>
+          <Link href="/timeline" className="btn">
+            Open full timeline
+          </Link>
+        </div>
 
-          <ul className="home-people-list">
-            {featuredPeople.map((person) => (
-              <li key={person.id} className="home-person-item">
-                <Monogram name={person.display_name} />
-                <div>
-                  <Link href={`/people/${person.id}`} className="home-person-name">
-                    {person.display_name}
-                  </Link>
-                  {person.relationship_label && (
-                    <span className="secondary home-person-rel">
-                      {person.relationship_label}
-                    </span>
-                  )}
+        <ol className="ledger-list">
+          {timelineExcerpt.map((item) => (
+            <li key={item.id} className="ledger-row">
+              <div className="ledger-date annotation">
+                {formatArchiveDate(item.date, item.precision)}
+              </div>
+              <div className="ledger-body">
+                <div className="ledger-title-row">
+                  <h3>
+                    <Link href={`/events/${item.id}`}>{item.title}</Link>
+                  </h3>
+                  <StatusTag status={item.status} />
                 </div>
-              </li>
-            ))}
-          </ul>
-        </div>
-
-        <div>
-          <hr className="rule" />
-          <div className="section-heading-row">
-            <div>
-              <p className="annotation">Milestones</p>
-              <h2>Along the timeline</h2>
-            </div>
-            <Link href="/timeline" className="inline-action">
-              Open full timeline
-            </Link>
-          </div>
-
-          <ol className="home-milestone-list">
-            {timelineExcerpt.map((item) => (
-              <li key={item.id} className="home-milestone-item">
-                <span className="annotation">
-                  {formatArchiveDate(item.date, item.precision)}
-                </span>
-                <Link href={`/events/${item.id}`} className="home-milestone-title">
-                  {item.title}
-                </Link>
-                {item.placeName && (
-                  <span className="secondary">{item.placeName}</span>
+                {item.summary && <p>{item.summary}</p>}
+                {item.placeId && item.placeName && (
+                  <p className="secondary">
+                    Place: <Link href={`/places/${item.placeId}`}>{item.placeName}</Link>
+                  </p>
                 )}
-              </li>
-            ))}
-          </ol>
-        </div>
+              </div>
+            </li>
+          ))}
+        </ol>
       </section>
-
-      {pendingReflections > 0 && (
-        <section className="archive-section" aria-labelledby="review-notice-heading">
-          <hr className="rule" />
-          <div className="home-review-notice">
-            <div>
-              <p className="annotation">Personal recollections</p>
-              <h2 id="review-notice-heading">Notes waiting for caregiver review</h2>
-              <p>
-                {pendingReflections}{' '}
-                {pendingReflections === 1 ? 'personal recollection is' : 'personal recollections are'}{' '}
-                labelled separately and waiting for a caregiver to look over. Verified archive records remain unchanged until reviewed.
-              </p>
-            </div>
-            {ctx.role === 'caregiver' && (
-              <Link href="/care" className="btn">
-                Open caregiver area
-              </Link>
-            )}
-          </div>
-        </section>
-      )}
     </>
   );
 }

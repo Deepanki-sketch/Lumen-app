@@ -12,6 +12,10 @@ const STATIC: Record<string, string> = {
   '/photographs': 'Photographs',
   '/places': 'Places',
   '/timeline': 'Timeline',
+  '/stories': 'Stories album',
+  '/speak': 'Speak a memory',
+  '/today': 'Remember today',
+  '/search': 'Search',
 };
 
 const KEY = 'lumen_trail_v1';
@@ -130,18 +134,30 @@ export function TrailMark({ label }: { label: string }) {
 export function MemoryTrail() {
   const { steps } = useContext(Ctx);
   const pathname = usePathname();
+  const previousStep = steps.length > 1 ? steps[steps.length - 2] : null;
 
   return (
     <nav aria-label="Memory Trail" className="trail">
-      <ol>
-        {steps.map((s) => (
-          <li key={s.href}>
-            {s.href === pathname
-              ? <span aria-current="page">{s.label}</span>
-              : <Link href={s.href}>{s.label}</Link>}
-          </li>
-        ))}
-      </ol>
+      <div className="trail-inner">
+        <div className="trail-path">
+          <span className="trail-heading">Your path</span>
+          <ol>
+            {steps.map((s) => (
+              <li key={s.href}>
+                {s.href === pathname
+                  ? <span aria-current="page">{s.label}</span>
+                  : <Link href={s.href}>{s.label}</Link>}
+              </li>
+            ))}
+          </ol>
+        </div>
+
+        {previousStep && previousStep.href !== pathname && (
+          <Link href={previousStep.href} className="trail-back">
+            Back to {previousStep.label}
+          </Link>
+        )}
+      </div>
     </nav>
   );
 }

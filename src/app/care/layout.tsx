@@ -53,11 +53,11 @@ export default async function CareLayout({
         </div>
       )}
 
-      <header className="site-header">
+      <header className="site-header site-header-care">
         <div className="inner">
           <div className="care-header-top">
             <Link href="/care" className="brand">
-              Lumen<small>Caregiver area / {archive?.owner_name ?? 'Archive'}</small>
+              Lumen<small>Caregiver studio / {archive?.owner_name ?? 'Archive'}</small>
             </Link>
             <Link href="/" className="btn btn-on-dark">
               View primary archive

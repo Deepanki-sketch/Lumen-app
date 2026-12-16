@@ -132,6 +132,31 @@ export default async function CareOverviewPage() {
             </Link>
           </div>
         </div>
+
+        <div className="care-panel">
+          <p className="annotation">Stewardship &amp; privacy</p>
+          <h2>Imports, privacy &amp; access</h2>
+          <dl className="home-counts">
+            <div>
+              <dt>Calendars, contacts &amp; family photos</dt>
+              <dd>
+                <Link href="/care/imports">Import manager</Link>
+              </dd>
+            </div>
+            <div>
+              <dt>Biometric settings</dt>
+              <dd>
+                <Link href="/care/faces">Face groups (off)</Link>
+              </dd>
+            </div>
+            <div>
+              <dt>Members &amp; invitations</dt>
+              <dd>
+                <Link href="/care/access">Manage access</Link>
+              </dd>
+            </div>
+          </dl>
+        </div>
       </section>
     </>
   );

@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { getContext } from '@/lib/auth/context';
 import { createClient } from '@/lib/supabase/server';
+import { SecondaryNav } from '@/components/SecondaryNav';
 import { SiteNav } from '@/components/SiteNav';
 import { MemoryTrail, TrailProvider } from '@/components/TrailProvider';
 import { TextSize } from '@/components/TextSize';
@@ -23,7 +24,7 @@ export default async function ArchiveLayout({
     .maybeSingle();
 
   const subtitle = archive?.owner_name
-    ? `${archive.owner_name}'s archive`
+    ? `${archive.owner_name}'s personal archive`
     : 'Your personal archive';
 
   return (
@@ -45,13 +46,20 @@ export default async function ArchiveLayout({
 
       <header className="site-header">
         <div className="inner">
-          <Link href="/" className="brand">
-            Lumen<small>{subtitle}</small>
-          </Link>
+          <div className="masthead-top">
+            <Link href="/" className="brand">
+              Lumen<small>{subtitle}</small>
+            </Link>
+            <span className="masthead-edition">
+              {ctx.role === 'caregiver' ? 'Caregiver view' : 'Personal edition'}
+            </span>
+          </div>
 
           <SiteNav />
         </div>
       </header>
+
+      <SecondaryNav />
 
       <MemoryTrail />
 

@@ -1,4 +1,3 @@
-
 import type { Metadata, Viewport } from 'next';
 import { cookies } from 'next/headers';
 import { Atkinson_Hyperlegible, Fraunces } from 'next/font/google';
@@ -6,6 +5,7 @@ import './globals.css';
 
 const display = Fraunces({
   subsets: ['latin'],
+  style: ['normal', 'italic'],
   variable: '--font-display',
   display: 'swap',
 });
@@ -19,7 +19,7 @@ const body = Atkinson_Hyperlegible({
 
 export const metadata: Metadata = {
   title: 'Lumen',
-  description: 'A personal archive of people, places and moments.',
+  description: 'A personal archive of people, places, photographs and stories.',
 };
 
 export const viewport: Viewport = {
